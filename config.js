@@ -10,9 +10,9 @@ window.ECO_CONFIG = {
 
   // Pengaturan waktu (dalam detik).
   WAKTU: {
-    MATERI: 15,       // lama kartu materi tampil sebelum otomatis pindah ke soal
+    MATERI: 15,       // waktu baca minimal kartu materi sebelum tombol Lanjut ke Soal bisa diklik
     SOAL: 10,         // waktu menjawab setiap soal
-    UMPAN_BALIK: 6,   // lama penjelasan jawaban tampil sebelum lanjut otomatis
+    UMPAN_BALIK: 6,   // waktu baca minimal penjelasan jawaban sebelum tombol Lanjut bisa diklik
     BACA: 5           // tombol Lanjut di layar pembuka baru bisa diklik setelah sekian detik
   }
 };

@@ -1,6 +1,6 @@
 // Service worker Eco Genius: menyimpan file game agar bisa dimainkan tanpa internet.
 // Naikkan angka versi setiap kali file game diubah supaya HP mengambil versi terbaru.
-const CACHE = 'eco-genius-v5';
+const CACHE = 'eco-genius-v7';
 const FILES = ['./', 'index.html', 'style.css', 'config.js', 'data.js', 'game.js',
   'rudi.png', 'rani.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 

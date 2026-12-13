@@ -12,7 +12,17 @@ const CH={rudi:{n:'Rudi',g:'Laki-laki'},rani:{n:'Rani',g:'Perempuan'}};
 
 // ---------- suara ----------
 let AC=null;
-function tone(fs,len=.11,vol=.05){if(!S.snd)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();fs.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*len;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+len+.01)})}catch(e){}}
+// HP (terutama iPhone) butuh audio "dibuka" lewat sentuhan, dan mode senyap bisa mematikan suara web
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+function unlockAudio(){
+ if(!S.snd)return;
+ try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  if(AC.state!=='running')AC.resume();
+  if(!AC._ok){const b=AC.createBuffer(1,1,22050),s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);s.start(0);AC._ok=true}
+ }catch(e){}
+}
+['touchend','pointerup','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,{passive:true}));
+function tone(fs,len=.11,vol=.07){if(!S.snd)return;try{unlockAudio();fs.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*len;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+len+.01)})}catch(e){}}
 const click=()=>tone([880],.05,.03);
 // ---------- musik latar (chiptune buatan sendiri, tanpa file audio) ----------
 const MEL=[72,0,76,79,77,76,74,0, 72,74,76,72,74,0,67,0, 72,0,76,79,81,79,77,76, 74,76,74,71,72,0,0,0,
@@ -25,11 +35,11 @@ function note(m,t,len,type,vol){const o=AC.createOscillator(),g=AC.createGain();
 function music(on){
  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
  if(!on||!S.snd){if(MUS){clearInterval(MUS.id);MUS=null}return}
- if(MUS)return;AC.resume&&AC.resume();
+ unlockAudio();if(MUS)return;
  const step=.22;MUS={i:0,t:AC.currentTime+.1};
  MUS.id=setInterval(()=>{if(!MUS)return;while(MUS.t<AC.currentTime+.3){const i=MUS.i%MEL.length;
-   if(MEL[i])note(MEL[i],MUS.t,step*.9,'square',.018);
-   if(i%2===0)note(BASS[(i/2)%BASS.length],MUS.t,step*1.8,'triangle',.05);
+   if(MEL[i])note(MEL[i],MUS.t,step*.9,'square',.035);
+   if(i%2===0)note(BASS[(i/2)%BASS.length],MUS.t,step*1.8,'triangle',.09);
    MUS.t+=step;MUS.i++}},60);
 }
 
@@ -50,6 +60,8 @@ function timer(sec,label,onEnd){
 }
 const timerHTML='<div class="timer" role="timer" aria-live="off"><span></span><b><i></i></b></div>';
 const cardSec=()=>T.MATERI;
+function readyBtn(sel,msg){const b=app.querySelector(sel);if(b){b.disabled=false;b.focus({preventScroll:true})}
+ const all=app.querySelectorAll('.timer'),t=all[all.length-1];if(t){t.classList.remove('low');t.classList.add('done');t.querySelector('span').textContent=msg}}
 // tombol yang baru bisa diklik setelah beberapa detik (supaya teks dibaca dulu)
 let LK=null;
 function lockBtn(sel,sec){
@@ -119,8 +131,8 @@ function render(){
   <p>${['Kenali sampah organik dan anorganik.','Pisahkan sampah sesuai jenisnya.','Kenali reduce, reuse, dan recycle.'][arg]}</p>
   <div class="row-c"><button class="btn" id="nx">Mulai Misi ${m.n}</button></div></div>`);on('#nx',go);lockBtn('#nx',3);return}
  if(type==='card'){const c=CARDS[arg];hud(true);
-  show(`<span class="tag">Kartu materi</span>${timerHTML}<h2>${c.t}</h2><div class="ill">${c.ill()}</div>${c.p.map(x=>`<p>${x}</p>`).join('')}`,'wide');
-  timer(cardSec(),'Soal dimulai dalam',go);return}
+  show(`<span class="tag">Kartu materi</span>${timerHTML}<h2>${c.t}</h2><div class="ill">${c.ill()}</div>${c.p.map(x=>`<p>${x}</p>`).join('')}<div class="row-end"><button class="btn" id="nx" disabled>Lanjut ke Soal</button></div>`,'wide');
+  timer(cardSec(),'Baca dulu materinya:',()=>readyBtn('#nx','Waktu baca selesai. Klik Lanjut ke Soal.'));on('#nx',go);return}
  if(type==='trans'){hud(true);
   show(`<div class="center"><span class="tag">Hebat!</span><h2>${arg}</h2><div class="row-c"><button class="btn" id="nx">Lanjut</button></div></div>`);on('#nx',go);lockBtn('#nx',3);return}
  if(type==='q')return question(arg);
@@ -142,10 +154,10 @@ function question(id){
   if(!S.ans[id])S.ans[id]={v,ok,habis,ms:habis?T.SOAL*1000:Date.now()-S.t0};
   app.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(+x.dataset.i===q.k)x.classList.add('key');if(+x.dataset.i===v){x.classList.add('pick');if(!ok)x.classList.add('wrong')}});
   tone(ok?[523,659,784]:[330,262]);hud(true);
-  $('#fbw').innerHTML=`<div class="fb ${ok?'':'no'}"><b class="h">${ok?'Jawabanmu tepat!':habis?'Waktu habis!':'Belum tepat.'}</b>${ok?'':`Jawaban yang tepat: <b>${q.o[q.k]}</b><br>`}${q.f}</div>${timerHTML}`;
+  $('#fbw').innerHTML=`<div class="fb ${ok?'':'no'}"><b class="h">${ok?'Jawabanmu tepat!':habis?'Waktu habis!':'Belum tepat.'}</b>${ok?'':`Jawaban yang tepat: <b>${q.o[q.k]}</b><br>`}${q.f}</div>${timerHTML}<div class="row-end"><button class="btn" id="nx" disabled>${FLOW[S.i+1]&&FLOW[S.i+1][0]==='q'?'Soal Berikutnya':'Lanjut'}</button></div>`;
   $('#fbw').scrollIntoView({behavior:'smooth',block:'nearest'});
   const nextQ=FLOW[S.i+1]&&FLOW[S.i+1][0]==='q';
-  timer(T.UMPAN_BALIK,nextQ?'Soal berikutnya dalam':'Lanjut dalam',go);
+  on('#nx',go);timer(T.UMPAN_BALIK,'Baca penjelasannya:',()=>readyBtn('#nx','Silakan lanjut.'));
  };
  app.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>done(+b.dataset.i)));
  timer(T.SOAL,'Sisa waktu',()=>done(null));
@@ -278,5 +290,5 @@ function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';cl
 {const sb=$('#snd');document.body.appendChild(sb);sb.classList.add('float');sb.textContent='♪ Musik: On';
  sb.addEventListener('click',()=>{S.snd=!S.snd;sb.textContent=S.snd?'♪ Musik: On':'♪ Musik: Off';music(S.snd)});
  const c=document.createElement('span');c.id='clk';c.className='sc clk';c.textContent='⏱ 00:00';$('#hs').before(c);}
-document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden)AC.suspend();else if(S.snd)AC.resume()});
+document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden)AC.suspend();else if(S.snd)AC.resume().catch(()=>{})});
 if(location.hash==='#guru')teacherGate();else title();

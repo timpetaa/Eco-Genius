@@ -67,6 +67,6 @@ const FLOW=[
 const INTRO=[
  'Tahukah kamu? Setiap hari kita menghasilkan sampah. Sampah memiliki jenis dan sifat yang berbeda. Kita juga bisa mengurangi, menggunakan kembali, dan mendaur ulang sampah.',
  'Hari ini SDN Gunung 01 Pagi akan memilih Duta Lingkungan. Untuk menjadi Duta Lingkungan, kamu harus menunjukkan pengetahuanmu melalui kuis Eco Genius.',
- 'Ada tiga misi: <b>Jenis sampah</b>, <b>Pemilahan</b>, dan <b>Prinsip 3R</b>. Di setiap misi, baca dulu kartu materinya. Kartu materi tampil selama <b>15 detik</b>, lalu otomatis berganti ke soal. Setiap soal punya waktu <b>10 detik</b>. Pilih <b>satu dari dua pilihan jawaban</b> sebelum waktunya habis, lalu baca penjelasannya.',
+ 'Ada tiga misi: <b>Jenis sampah</b>, <b>Pemilahan</b>, dan <b>Prinsip 3R</b>. Di setiap misi, baca dulu kartu materinya. Baca setiap kartu materi minimal <b>15 detik</b>. Setelah waktunya habis, tombol <b>Lanjut ke Soal</b> bisa diklik. Setiap soal punya waktu <b>10 detik</b>. Pilih <b>satu dari dua pilihan jawaban</b> sebelum waktunya habis, lalu baca penjelasannya.',
  'Ada 10 soal. Setiap jawaban yang tepat pada kesempatan pertama mendapat 1 poin. Kalau waktunya habis sebelum kamu menjawab, soal itu dianggap belum tepat. Di akhir, kamu akan mendapat <b>game log</b> berisi catatan permainanmu.<div class="fb" style="margin-top:12px"><b>Penghargaan</b><br>Duta Lingkungan: 8–10 poin · Sahabat Lingkungan: 0–7 poin</div>'
 ];
