@@ -6,7 +6,7 @@ window.ECO_CONFIG = {
 
   // PIN untuk membuka Halaman Guru. Kosongkan ('') jika tidak ingin memakai PIN.
   // Jika memakai Google Sheets, PIN ini harus sama dengan PIN di Code.gs.
-  TEACHER_PIN: '1234',
+  TEACHER_PIN: '2005',
 
   // Pengaturan waktu (dalam detik).
   WAKTU: {
