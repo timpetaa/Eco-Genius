@@ -1,0 +1,208 @@
+// Eco Genius: logika permainan, game log, dan halaman guru.
+const IMG='';
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- state ----------
+const S={i:0,ans:{},code:'',name:'',chr:'rudi',home:'',t0:0,start:0,snd:true,cur:''};
+const score=()=>QK.filter(k=>S.ans[k]&&S.ans[k].ok).length;
+const DUTA=8;
+const CH={rudi:{n:'Rudi',g:'Laki-laki'},rani:{n:'Rani',g:'Perempuan'}};
+
+// ---------- suara ----------
+let AC=null;
+function tone(fs,len=.11,vol=.05){if(!S.snd)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();fs.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*len;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+len+.01)})}catch(e){}}
+const click=()=>tone([880],.05,.03);
+
+// ---------- render ----------
+function drawPx(){for(const c of app.querySelectorAll('canvas.px')){c.width=22;c.height=22;const x=c.getContext('2d');x.textAlign='center';x.textBaseline='middle';x.font='17px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';x.fillText(c.dataset.e,11,12)}}
+function show(html,cls=''){app.innerHTML=`<div class="panel ${cls}">${html}</div>`;drawPx();app.scrollTop=0;const f=app.querySelector('[autofocus],.btn,.opt');if(f)f.focus({preventScroll:true})}
+function hud(on){$('#hud').hidden=!on;document.body.classList.toggle('in',on);if(!on)return;
+ $('#hb').style.width=(Object.keys(S.ans).length/TOTALQ*100)+'%';$('#hs').textContent=`Skor ${score()}/${TOTALQ}`;$('#ht').textContent=S.cur}
+function on(sel,fn){const el=app.querySelector(sel);if(el)el.addEventListener('click',()=>{click();fn()})}
+const go=()=>{S.i++;render()};
+
+function title(){hud(false);
+ show(`<p class="logo">Eco Genius</p><p class="slogan">Uji Pengetahuanmu Untuk Menjadi Eco Genius!</p>
+ <form id="fm"><label class="f" for="code">Kode peserta (dari gurumu, boleh dikosongkan)</label><input id="code" autocomplete="off" maxlength="20" value="${esc(S.code)}" placeholder="contoh: A12">
+ <div class="row-end"><button class="btn" type="submit">Masuk</button></div></form>
+ <p class="center" style="margin:16px 0 0"><button class="lnk" id="guru">Halaman guru: lihat game log</button></p>`);
+ $('#fm').addEventListener('submit',e=>{e.preventDefault();click();S.code=$('#code').value.trim();intro(0)});
+ on('#guru',teacherGate);
+}
+function intro(n){hud(false);const last=n===INTRO.length-1;
+ show(`<div class="who">Eco Genius</div><p class="big-t">${INTRO[n]}</p><div class="dots">${INTRO.map((_,i)=>`<i class="${i<=n?'on':''}"></i>`).join('')}</div>
+ <div class="row-end">${n?'<button class="btn w" id="bk">Kembali</button>':''}<button class="btn ${last?'y':''}" id="nx">${last?'Isi Data Diri':'Lanjut'}</button></div>`);
+ on('#nx',()=>last?form():intro(n+1));on('#bk',()=>intro(n-1));
+}
+function form(){hud(false);
+ show(`<h2>Kenalan dulu, yuk!</h2>
+ <label class="f" for="nm">Siapa nama panggilan karaktermu?</label><input id="nm" maxlength="16" autocomplete="off" placeholder="Nama panggilan" value="${esc(S.name)}" autofocus>
+ <label class="f" id="chl">Pilih karakter yang ingin kamu pakai. Rudi atau Rani?</label>
+ <div class="chars" role="group" aria-labelledby="chl">${Object.keys(CH).map(k=>`<button type="button" class="chr" data-c="${k}" aria-pressed="${S.chr===k}"><img src="${IMG}${k}.png" alt="">${CH[k].n}</button>`).join('')}</div>
+ <label class="f" for="hm">Tulis tempat tinggal fiktif karaktermu.</label><input id="hm" maxlength="24" autocomplete="off" placeholder="Tempat tinggal fiktif, misalnya Kampung Hijau" value="${esc(S.home)}">
+ <p class="note">Jangan tulis alamat asli atau nama lengkap.</p><div class="err" id="er" aria-live="polite"></div>
+ <div class="row-end"><button class="btn w" id="bk">Kembali</button><button class="btn" id="nx">Buat Kartu Pelajar</button></div>`);
+ app.querySelectorAll('.chr').forEach(b=>b.addEventListener('click',()=>{click();S.chr=b.dataset.c;app.querySelectorAll('.chr').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+ on('#bk',()=>intro(INTRO.length-1));
+ on('#nx',()=>{S.name=$('#nm').value.trim();S.home=$('#hm').value.trim();
+  if(!S.name){$('#er').textContent='Isi nama panggilan dulu, ya.';$('#nm').focus();return}
+  if(!S.home){$('#er').textContent='Isi tempat tinggal fiktif dulu, ya.';$('#hm').focus();return}
+  idcard()});
+}
+const cardHTML=(status)=>`<div class="card"><div class="hd">Kartu Pelajar · SDN Gunung 01 Pagi</div><div class="bd"><div class="ph"><img src="${IMG}${S.chr}.png" alt="${CH[S.chr].n}"></div>
+ <dl><dt>Nama</dt><dd>${esc(S.name)}</dd><dt>Jenis kelamin</dt><dd>${CH[S.chr].g}</dd><dt>Kelas</dt><dd>VI</dd><dt>Asal</dt><dd>${esc(S.home)}</dd><dt>Sekolah</dt><dd>SDN Gunung 01 Pagi</dd><dt>Status</dt><dd>${status}</dd>${S.code?`<dt>Kode</dt><dd>${esc(S.code)}</dd>`:''}</dl></div></div>`;
+function idcard(){hud(false);
+ show(`${cardHTML('Calon Duta Lingkungan')}<p class="big-t" style="margin-top:16px">Selamat datang, <b>${esc(S.name)}</b>! Kartu pelajarmu sudah siap. Sekarang saatnya menguji pengetahuanmu tentang sampah.</p>
+ <div class="row-end"><button class="btn w" id="bk">Ubah Data</button><button class="btn y" id="nx">Yuk Jadi Duta Lingkungan Sekolah!</button></div>`);
+ on('#bk',form);on('#nx',()=>{S.i=0;S.ans={};S.start=Date.now();render()});
+}
+
+function render(){
+ const st=FLOW[S.i];if(!st)return title();
+ const [type,arg]=st;
+ if(type==='mis'){const m=MISI[arg];S.cur=`Misi ${m.n}: ${m.t}`;hud(true);
+  show(`<div class="center"><span class="tag">Misi ${m.n} dari 3</span><h2>${m.t}</h2>
+  <p>${['Kenali sampah organik dan anorganik.','Pisahkan sampah sesuai jenisnya.','Kenali reduce, reuse, dan recycle.'][arg]}</p>
+  <div class="row-c"><button class="btn" id="nx">Mulai Misi ${m.n}</button></div></div>`);on('#nx',go);return}
+ if(type==='card'){const c=CARDS[arg];hud(true);
+  show(`<span class="tag">Kartu materi</span><h2>${c.t}</h2><div class="ill">${c.ill()}</div>${c.p.map(x=>`<p>${x}</p>`).join('')}<div class="row-end"><button class="btn" id="nx">Lanjut ke Soal</button></div>`,'wide');on('#nx',go);return}
+ if(type==='trans'){hud(true);
+  show(`<div class="center"><span class="tag">Hebat!</span><h2>${arg}</h2><div class="row-c"><button class="btn" id="nx">Lanjut</button></div></div>`);on('#nx',go);return}
+ if(type==='q')return question(arg);
+ if(type==='sum'){hud(true);
+  show(`<span class="tag">Penutup</span><h2>Yuk, ingat kembali!</h2><p>Kamu sudah mengenal jenis sampah, cara memilahnya, dan cara mengurangi, menggunakan kembali, serta mendaur ulang sampah.</p>
+  <ul class="list"><li>Sampah organik dan anorganik berbeda sifatnya.</li><li>Pemilahan memudahkan pengolahan.</li><li><b>Reduce</b> mengurangi sampah sejak awal; <b>reuse</b> menggunakan kembali barang layak; <b>recycle</b> mengolah bahan bekas agar dapat dimanfaatkan kembali.</li></ul>
+  <div class="row-end"><button class="btn y" id="nx">Lihat Hasil</button></div>`);on('#nx',go);return}
+ if(type==='res')return result();
+}
+
+function question(id){
+ const q=Q[id],n=QK.indexOf(id)+1;hud(true);S.t0=Date.now();
+ show(`<span class="tag">Misi ${q.m}</span><span class="tag o">Soal ${n} dari ${TOTALQ}</span>
+ <p class="q" id="qt">${q.t}</p>
+ <div class="opts" role="group" aria-labelledby="qt">${q.o.map((o,i)=>`<button class="opt" data-i="${i}"><b>${'AB'[i]}</b><span>${o}</span></button>`).join('')}</div>
+ <div id="fbw" aria-live="polite"></div>`);
+ app.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{
+  const v=+b.dataset.i,ok=v===q.k;
+  if(!S.ans[id])S.ans[id]={v,ok,ms:Date.now()-S.t0};
+  app.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(+x.dataset.i===q.k)x.classList.add('key')});
+  b.classList.add('pick');if(!ok)b.classList.add('wrong');
+  tone(ok?[523,659,784]:[330,262]);hud(true);
+  const nextQ=FLOW[S.i+1]&&FLOW[S.i+1][0]==='q';
+  $('#fbw').innerHTML=`<div class="fb ${ok?'':'no'}"><b class="h">${ok?'Jawabanmu tepat!':'Belum tepat.'}</b>${ok?'':`Jawaban yang tepat: <b>${q.o[q.k]}</b><br>`}${q.f}</div><div class="row-end"><button class="btn" id="nx">${nextQ?'Soal Berikutnya':'Lanjut'}</button></div>`;
+  on('#nx',go);$('#nx').focus({preventScroll:true});$('#fbw').scrollIntoView({behavior:'smooth',block:'nearest'});
+ }));
+}
+
+// ---------- game log ----------
+const CFG=Object.assign({SHEET_URL:'',TEACHER_PIN:''},window.ECO_CONFIG||{});
+const LS='ecogenius_logs_v1';
+const lsGet=()=>{try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){return[]}};
+const lsPut=l=>{try{const a=lsGet().filter(x=>x.id!==l.id);a.push(l);localStorage.setItem(LS,JSON.stringify(a.slice(-500)))}catch(e){}};
+const fmt=t=>new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const dur=s=>`${Math.floor(s/60)} mnt ${s%60} dtk`;
+function makeLog(){
+ const now=Date.now(),d=new Date(now),pad=x=>String(x).padStart(2,'0');
+ const rnd=Math.random().toString(36).slice(2,6).toUpperCase();
+ const sc=score();
+ return {id:`EG-${String(d.getFullYear()).slice(2)}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}-${rnd}`,
+  game:'Eco Genius',kode:S.code||'',nama:S.name,karakter:CH[S.chr].n,asal:S.home,mulai:S.start,selesai:now,durasi:Math.round((now-S.start)/1000),
+  skor:sc,maks:TOTALQ,badge:sc>=DUTA?'Duta Lingkungan':'Sahabat Lingkungan',
+  misi:MISI.map((m,i)=>{const ks=QK.filter(k=>Q[k].m===i+1);return{misi:m.n,nama:m.t,benar:ks.filter(k=>S.ans[k]&&S.ans[k].ok).length,jumlah:ks.length}}),
+  jawaban:QK.map((k,i)=>{const q=Q[k],a=S.ans[k]||{};return{no:i+1,id:k,misi:q.m,bloom:q.b,sct:q.s,soal:q.t,dipilih:a.v===undefined?'':'AB'[a.v]+'. '+q.o[a.v],kunci:'AB'[q.k]+'. '+q.o[q.k],tepat:!!a.ok,detik:a.ms?Math.round(a.ms/100)/10:null}}),
+  terkirim:false};
+}
+// Simpan ke perangkat (localStorage), lalu kirim ke Google Sheets jika SHEET_URL diisi di config.js
+async function sendSheet(l){
+ if(!CFG.SHEET_URL)return false;
+ try{const o=Object.assign({},l);delete o.terkirim;
+  await fetch(CFG.SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o)});
+  l.terkirim=true;lsPut(l);return true}catch(e){return false}
+}
+async function saveLog(l){lsPut(l);return sendSheet(l)}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const cell=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
+function csv(logs){
+ const rows=[['id_log','kode_peserta','nama_panggilan','karakter','mulai','selesai','durasi_detik','skor','maks','badge','no','id_butir','misi','bloom','sct','soal','jawaban_pertama','kunci','tepat','waktu_jawab_detik']];
+ for(const l of logs)for(const j of l.jawaban)rows.push([l.id,l.kode,l.nama,l.karakter,fmt(l.mulai),fmt(l.selesai),l.durasi,l.skor,l.maks,l.badge,j.no,j.id,j.misi,j.bloom,j.sct,j.soal,j.dipilih,j.kunci,j.tepat?1:0,j.detik]);
+ return rows.map(r=>r.map(cell).join(',')).join('\n');
+}
+function logText(l){
+ return [`GAME LOG ECO GENIUS`,`ID Log: ${l.id}`,`Nama: ${l.nama} | Kode: ${l.kode||'-'} | Karakter: ${l.karakter} | Asal: ${l.asal}`,`Mulai: ${fmt(l.mulai)} | Selesai: ${fmt(l.selesai)} | Durasi: ${dur(l.durasi)}`,`Skor: ${l.skor}/${l.maks} | Badge: ${l.badge}`,
+  ...l.misi.map(m=>`Misi ${m.misi} ${m.nama}: ${m.benar}/${m.jumlah}`),'',...l.jawaban.map(j=>`${j.no}. [${j.id}] ${j.tepat?'TEPAT':'BELUM TEPAT'} | dipilih: ${j.dipilih||'-'} | kunci: ${j.kunci} | ${j.detik??'-'} dtk`)].join('\n');
+}
+function logHTML(l){
+ return `<div class="log"><div class="log-hd">Game Log · ${esc(l.id)}</div>
+ <dl class="kv"><dt>Nama</dt><dd>${esc(l.nama)}</dd><dt>Kode</dt><dd>${esc(l.kode||'-')}</dd><dt>Karakter</dt><dd>${esc(l.karakter)}</dd><dt>Asal</dt><dd>${esc(l.asal)}</dd>
+ <dt>Mulai</dt><dd>${fmt(l.mulai)}</dd><dt>Selesai</dt><dd>${fmt(l.selesai)}</dd><dt>Durasi</dt><dd>${dur(l.durasi)}</dd><dt>Skor</dt><dd>${l.skor}/${l.maks} · ${esc(l.badge)}</dd></dl>
+ <div class="scroll"><table class="stack"><thead><tr><th>No</th><th>Soal</th><th>Jawabanmu</th><th>Hasil</th><th>Waktu</th></tr></thead><tbody>
+ ${l.jawaban.map(j=>`<tr><td>${j.no}</td><td>${esc(j.soal)}</td><td>${esc(j.dipilih||'-')}</td><td class="${j.tepat?'ok':'no'}">${j.tepat?'Tepat':'Belum tepat'}${j.tepat?'':`<br><small>Kunci: ${esc(j.kunci)}</small>`}</td><td>${j.detik??'-'} dtk</td></tr>`).join('')}
+ </tbody></table></div></div>`;
+}
+
+async function result(){
+ const l=makeLog(),duta=l.skor>=DUTA;S.cur='Hasil Kuis';hud(true);
+ tone(duta?[523,659,784,1047]:[392,523,659],.14);
+ show(`<div class="center"><span class="tag">Hasil Kuis</span>
+ <div class="badge ${duta?'':'s'}">${duta?'Duta<br>Lingkungan':'Sahabat<br>Lingkungan'}</div>
+ <h2>${duta?'Selamat, '+esc(S.name)+'!':'Terima kasih, '+esc(S.name)+'!'}</h2>
+ <p>${duta?'Selamat! Kamu telah menyelesaikan kuis dengan baik dan memperoleh penghargaan <b>Duta Lingkungan</b>!':'Kamu telah menyelesaikan seluruh kuis! Teruslah belajar untuk meningkatkan pengetahuanmu. Kamu memperoleh penghargaan <b>Sahabat Lingkungan</b>!'}</p>
+ <div class="stats"><div><b>${l.skor}/${TOTALQ}</b>jawaban tepat</div>${l.misi.map(m=>`<div>Misi ${m.misi} · ${m.nama}<br><b style="font-size:24px">${m.benar}/${m.jumlah}</b></div>`).join('')}</div></div>
+ ${cardHTML(l.badge)}
+ <h2 style="margin-top:22px">Game log kamu</h2><div id="sv" class="save wait" aria-live="polite">Menyimpan game log…</div>
+ ${logHTML(l)}
+ <div class="row-c"><button class="btn" id="cp">Salin Game Log</button><button class="btn w" id="again">Main Lagi</button></div>
+ <p class="note center">Badge Duta Lingkungan diberikan untuk ${DUTA}–${TOTALQ} jawaban tepat.</p>`,'wide');
+ on('#again',()=>{S.i=0;S.ans={};title()});
+ on('#cp',()=>navigator.clipboard.writeText(logText(l)).then(()=>toast('Game log disalin.'),()=>toast('Gagal menyalin.')));
+ const ok=await saveLog(l);const sv=$('#sv');if(!sv)return;
+ sv.className='save '+(ok?'ok':'no');
+ sv.textContent=ok?`Game log sudah dikirim ke gurumu. ID Log: ${l.id}`:CFG.SHEET_URL?`Game log belum terkirim (cek internet) dan disimpan di perangkat ini dulu. ID Log: ${l.id}`:`Game log tersimpan di perangkat ini. ID Log: ${l.id}`;
+}
+
+// ---------- halaman guru ----------
+function teacherGate(){
+ if(!CFG.TEACHER_PIN)return teacher('');
+ hud(false);
+ show(`<h2>Halaman guru</h2><form id="pf"><label class="f" for="pin">Masukkan PIN guru</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" autofocus>
+ <div class="err" id="er" aria-live="polite"></div><div class="row-end"><button type="button" class="btn w" id="bk">Kembali</button><button class="btn" type="submit">Masuk</button></div></form>`);
+ on('#bk',title);
+ $('#pf').addEventListener('submit',e=>{e.preventDefault();const p=$('#pin').value.trim();if(p===String(CFG.TEACHER_PIN))teacher(p);else $('#er').textContent='PIN salah.'});
+}
+async function teacher(pin){
+ hud(false);
+ show(`<h2>Game log siswa</h2><p class="note" id="st">Memuat data…</p>
+ <div class="row-end" style="justify-content:flex-start;margin:0 0 12px"><button class="btn" id="dl">Unduh CSV</button><button class="btn w" id="csv">Salin CSV</button><button class="btn w" id="sync" hidden>Kirim Log Tertunda</button><button class="btn w" id="bk">Kembali</button></div>
+ <input id="cari" placeholder="Cari nama, kode, atau ID log" aria-label="Cari log">
+ <div class="scroll" style="margin-top:12px"><table class="stack" id="tb"><thead><tr><th>Selesai</th><th>Nama</th><th>Kode</th><th>Skor</th><th>Badge</th><th>Durasi</th><th>Sumber</th><th></th></tr></thead><tbody></tbody></table></div>
+ <div id="det"></div>`,'wide');
+ on('#bk',title);
+ let logs=[],msg='';
+ if(CFG.SHEET_URL){
+  try{const r=await fetch(CFG.SHEET_URL+(CFG.SHEET_URL.includes('?')?'&':'?')+'pin='+encodeURIComponent(pin));const j=await r.json();
+   if(j.ok){logs=(j.logs||[]).map(x=>Object.assign({},x,{src:'Google Sheets'}));msg=`${logs.length} log dari Google Sheets.`}else msg='Google Sheets menolak PIN.'}
+  catch(e){msg='Gagal membaca Google Sheets (cek internet atau SHEET_URL).'}
+ }else msg='Google Sheets belum diatur, jadi yang tampil hanya log di perangkat ini.';
+ const ids=new Set(logs.map(x=>x.id));
+ const local=lsGet().filter(x=>!ids.has(x.id));
+ logs=logs.concat(local.map(x=>Object.assign({},x,{src:'Perangkat ini'})));
+ logs.sort((a,b)=>b.selesai-a.selesai);
+ const pending=local.filter(x=>!x.terkirim);
+ $('#st').textContent=`${logs.length} game log. ${msg}`;
+ if(CFG.SHEET_URL&&pending.length)$('#sync').hidden=false;
+ const draw=()=>{const f=($('#cari').value||'').toLowerCase();
+  const rows=logs.filter(l=>!f||[l.nama,l.kode,l.id].join(' ').toLowerCase().includes(f));
+  $('#tb tbody').innerHTML=rows.map(l=>`<tr><td>${fmt(l.selesai)}</td><td>${esc(l.nama)}</td><td>${esc(l.kode||'-')}</td><td>${l.skor}/${l.maks}</td><td>${esc(l.badge)}</td><td>${dur(l.durasi)}</td><td>${l.src}</td><td><button class="lnk" data-id="${esc(l.id)}">Lihat log</button></td></tr>`).join('')||'<tr><td colspan="8">Belum ada game log.</td></tr>';
+  app.querySelectorAll('.lnk[data-id]').forEach(b=>b.addEventListener('click',()=>{const l=logs.find(x=>x.id===b.dataset.id);$('#det').innerHTML=logHTML(l)+`<div class="row-end"><button class="btn w" id="cp1">Salin Log Ini</button></div>`;$('#cp1').addEventListener('click',()=>navigator.clipboard.writeText(logText(l)).then(()=>toast('Log disalin.')));$('#det').scrollIntoView({behavior:'smooth'})}));
+ };
+ $('#cari').addEventListener('input',draw);draw();
+ on('#dl',()=>download(`eco-genius-gamelog-${new Date().toISOString().slice(0,10)}.csv`,csv(logs),'text/csv;charset=utf-8'));
+ on('#csv',()=>navigator.clipboard.writeText(csv(logs)).then(()=>toast(`${logs.length} log disalin (CSV).`),()=>toast('Gagal menyalin.')));
+ on('#sync',async()=>{let n=0;for(const l of pending)if(await sendSheet(l))n++;toast(`${n} log terkirim.`);teacher(pin)});
+}
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)}
+
+$('#snd').addEventListener('click',()=>{S.snd=!S.snd;$('#snd').textContent=S.snd?'♪ On':'♪ Off'});
+if(location.hash==='#guru')teacherGate();else title();
