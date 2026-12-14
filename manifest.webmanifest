@@ -1,12 +1,12 @@
 {
-  "name": "Eco Champ! Petualangan Menjadi Duta Lingkungan Sekolah",
-  "short_name": "Eco Champ!",
-  "description": "Petualangan Menjadi Duta Lingkungan Sekolah!",
+  "name": "Eco Genius",
+  "short_name": "Eco Genius",
+  "description": "Uji Pengetahuanmu Untuk Menjadi Eco Genius!",
   "lang": "id",
   "start_url": "./",
   "scope": "./",
-  "display": "fullscreen",
-  "orientation": "landscape",
+  "display": "standalone",
+  "orientation": "any",
   "background_color": "#14501f",
   "theme_color": "#14501f",
   "icons": [

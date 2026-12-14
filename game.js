@@ -105,7 +105,7 @@ function form(){hud(false);
  <label class="f" for="nm">Siapa nama panggilan karaktermu?</label><input id="nm" maxlength="16" autocomplete="off" placeholder="Nama panggilan" value="${esc(S.name)}" autofocus>
  <label class="f" id="chl">Pilih karakter yang ingin kamu pakai. Rudi atau Rani?</label>
  <div class="chars" role="group" aria-labelledby="chl">${Object.keys(CH).map(k=>`<button type="button" class="chr" data-c="${k}" aria-pressed="${S.chr===k}"><img src="${IMG}${k}.png" alt="">${CH[k].n}</button>`).join('')}</div>
- <label class="f" for="hm">Tulis tempat tinggal fiktif karaktermu.</label><input id="hm" maxlength="24" autocomplete="off" placeholder="Tempat tinggal fiktif, misalnya Kampung Hijau" value="${esc(S.home)}">
+ <label class="f" for="hm">Tulis tempat tinggal fiktif karaktermu.</label><input id="hm" maxlength="24" autocomplete="off" placeholder="Contoh: Kampung Hijau" value="${esc(S.home)}">
  <p class="note">Jangan tulis alamat asli atau nama lengkap.</p><div class="err" id="er" aria-live="polite"></div>
  <div class="row-end"><button class="btn w" id="bk">Kembali</button><button class="btn" id="nx">Buat Kartu Pelajar</button></div>`);
  app.querySelectorAll('.chr').forEach(b=>b.addEventListener('click',()=>{click();S.chr=b.dataset.c;app.querySelectorAll('.chr').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
@@ -189,7 +189,14 @@ async function sendSheet(l){
   await fetch(CFG.SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o)});
   l.terkirim=true;lsPut(l);return true}catch(e){return false}
 }
-async function saveLog(l){lsPut(l);return sendSheet(l)}
+async function saveLog(l){lsPut(l);if(!navigator.onLine)return false;return sendSheet(l)}
+// Kirim otomatis game log yang tertunda (dimainkan saat offline) begitu HP tersambung internet lagi
+let syncing=false;
+async function syncPending(){
+ if(syncing||!CFG.SHEET_URL||!navigator.onLine)return;syncing=true;
+ try{for(const l of lsGet().filter(x=>!x.terkirim))await sendSheet(l)}finally{syncing=false}
+}
+window.addEventListener('online',syncPending);setTimeout(syncPending,3000);
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 const cell=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
 function csv(logs){
@@ -232,7 +239,7 @@ async function result(){
  on('#kunci',()=>{$('#logw').hidden=true;$('#lockbox').hidden=false;$('#ukode').value=''});
  const ok=await saveLog(l);const sv=$('#sv');if(!sv)return;
  sv.className='save '+(ok?'ok':'no');
- sv.textContent=ok?`Game log sudah dikirim ke gurumu. ID Log: ${l.id}`:CFG.SHEET_URL?`Game log belum terkirim (cek internet) dan disimpan di perangkat ini dulu. ID Log: ${l.id}`:`Game log tersimpan di perangkat ini. ID Log: ${l.id}`;
+ sv.textContent=ok?`Game log sudah dikirim ke gurumu. ID Log: ${l.id}`:CFG.SHEET_URL?`Game log tersimpan di perangkat ini. Kalau sedang tidak ada internet, log akan terkirim otomatis ke gurumu saat HP tersambung internet lagi. ID Log: ${l.id}`:`Game log tersimpan di perangkat ini. ID Log: ${l.id}`;
 }
 
 // ---------- halaman guru ----------
@@ -253,7 +260,8 @@ async function teacher(pin){
  <div id="konf" aria-live="polite"></div><div id="det"></div>`,'wide');
  on('#bk',title);
  let logs=[],msg='';
- if(CFG.SHEET_URL){
+ if(CFG.SHEET_URL&&!navigator.onLine)msg='Sedang offline, jadi yang tampil hanya log di perangkat ini.';
+ else if(CFG.SHEET_URL){
   try{const r=await fetch(CFG.SHEET_URL+(CFG.SHEET_URL.includes('?')?'&':'?')+'pin='+encodeURIComponent(pin));const j=await r.json();
    if(j.ok){logs=(j.logs||[]).map(x=>Object.assign({},x,{src:'Google Sheets'}));msg=`${logs.length} log dari Google Sheets.`}else msg='Google Sheets menolak PIN.'}
   catch(e){msg='Gagal membaca Google Sheets (cek internet atau SHEET_URL).'}

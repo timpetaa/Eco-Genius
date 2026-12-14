@@ -1,10 +1,12 @@
-// Service worker Eco Champ!: menyimpan file game agar bisa dimainkan tanpa internet.
-// Naikkan angka versi setiap kali index.html diubah supaya HP mengambil versi terbaru.
-const CACHE = 'eco-champ-v4';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+// Service worker Eco Genius: menyimpan semua file game di HP supaya bisa dimainkan tanpa internet.
+// Naikkan angka versi setiap kali file game diubah supaya HP mengambil versi terbaru.
+const CACHE = 'eco-genius-v8';
+const FILES = ['./', 'index.html', 'style.css', 'config.js', 'data.js', 'game.js',
+  'rudi.png', 'rani.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
@@ -12,13 +14,20 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET') return;
+  if (req.method !== 'GET') return; // kiriman game log ke Google Sheets tidak disentuh
   const url = new URL(req.url);
-  const font = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
-  if (url.origin !== location.origin && !font) return;
-  // Ambil versi terbaru dari internet; kalau offline pakai simpanan.
-  e.respondWith(fetch(req).then(res => {
-    if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
-    return res;
-  }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
+  if (url.origin !== location.origin) return; // Google Sheets langsung ke internet
+  const fromCache = () => caches.match(req, { ignoreSearch: true })
+    .then(r => r || (req.mode === 'navigate' ? caches.match('index.html') : Response.error()));
+  // Ambil versi terbaru dari internet. Kalau offline atau internet lambat (lebih dari 4 detik), pakai simpanan di HP.
+  e.respondWith(new Promise(resolve => {
+    let done = false;
+    const finish = r => { if (!done) { done = true; resolve(r); } };
+    const timer = setTimeout(() => fromCache().then(r => { if (r && r.type !== 'error') finish(r); }), 4000);
+    fetch(req).then(res => {
+      clearTimeout(timer);
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+      finish(res);
+    }).catch(() => { clearTimeout(timer); fromCache().then(finish); });
+  }));
 });
