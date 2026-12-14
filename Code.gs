@@ -1,78 +1,62 @@
 /**
- * Eco Genius: penerima game log untuk Google Sheets.
- *
- * Cara pakai singkat (lengkapnya di README.md):
- * 1. Buat Google Sheets baru, lalu buka Ekstensi > Apps Script.
- * 2. Hapus isi Code.gs bawaan, tempel seluruh isi file ini, lalu simpan.
- * 3. Ganti PIN di bawah (harus sama dengan TEACHER_PIN di js/config.js).
- * 4. Deploy > Deployment baru > Jenis: Aplikasi web.
- *    Jalankan sebagai: Saya. Yang memiliki akses: Siapa saja.
- * 5. Salin URL Web App (berakhiran /exec) ke SHEET_URL di js/config.js.
+ * Eco Champ!: penyimpan game log semua pemain di Google Sheets.
+ * Cara pasang ada di README.md (bagian "Game log semua anak").
+ * PIN harus sama dengan pinGuru di index.html.
  */
+const PIN = '2205';
+const HEAD = ['id', 'diperbarui', 'kode', 'nama', 'asal', 'karakter', 'mulai', 'status', 'poin', 'gelar',
+  'waktu_bermain_detik', '1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A', 'json'];
+const SOAL = ['1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A'];
 
-const PIN = '2005';
-
-const LOG_HEADERS = ['id_log', 'diterima', 'kode_peserta', 'nama_panggilan', 'karakter', 'asal',
-  'mulai', 'selesai', 'durasi_detik', 'skor', 'maks', 'badge', 'misi_1', 'misi_2', 'misi_3', 'json'];
-const ANS_HEADERS = ['id_log', 'kode_peserta', 'nama_panggilan', 'no', 'id_butir', 'misi', 'bloom', 'sct',
-  'soal', 'jawaban_pertama', 'kunci', 'tepat', 'waktu_jawab_detik'];
-
-function sheet_(name, headers) {
+function sheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sh = ss.getSheetByName(name);
-  if (!sh) {
-    sh = ss.insertSheet(name);
-    sh.appendRow(headers);
-    sh.setFrozenRows(1);
-  }
+  let sh = ss.getSheetByName('GameLog');
+  if (!sh) { sh = ss.insertSheet('GameLog'); sh.appendRow(HEAD); sh.setFrozenRows(1); }
   return sh;
 }
-
-function json_(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function rowOf_(sh, id) {
+  const n = sh.getLastRow(); if (n < 2) return -1;
+  const ids = sh.getRange(2, 1, n - 1, 1).getValues().flat();
+  const i = ids.indexOf(id); return i < 0 ? -1 : i + 2;
 }
 
-// Menerima satu game log dari game (dikirim saat siswa selesai bermain).
+// Game mengirim data pemain setiap selesai menjawab soal dan saat tamat.
 function doPost(e) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    const l = JSON.parse(e.postData.contents);
-    if (!l || !l.id || !Array.isArray(l.jawaban)) return json_({ ok: false, error: 'format salah' });
-
-    const logSheet = sheet_('Log', LOG_HEADERS);
-    // Abaikan jika ID log sudah pernah diterima (misalnya terkirim dua kali).
-    const ids = logSheet.getRange(1, 1, logSheet.getLastRow(), 1).getValues().flat();
-    if (ids.indexOf(l.id) !== -1) return json_({ ok: true, duplikat: true });
-
-    const m = l.misi || [];
-    const misi = i => (m[i] ? m[i].benar + '/' + m[i].jumlah : '');
-    logSheet.appendRow([l.id, new Date(), l.kode || '', l.nama || '', l.karakter || '', l.asal || '',
-      new Date(l.mulai), new Date(l.selesai), l.durasi, l.skor, l.maks, l.badge,
-      misi(0), misi(1), misi(2), JSON.stringify(l)]);
-
-    const ansSheet = sheet_('Jawaban', ANS_HEADERS);
-    const rows = l.jawaban.map(j => [l.id, l.kode || '', l.nama || '', j.no, j.id, j.misi, j.bloom, j.sct,
-      j.soal, j.dipilih, j.kunci, j.tepat ? 1 : 0, j.detik]);
-    if (rows.length) ansSheet.getRange(ansSheet.getLastRow() + 1, 1, rows.length, ANS_HEADERS.length).setValues(rows);
-
+    const b = JSON.parse(e.postData.contents);
+    const d = b && b.data; if (!d || !d.uid) return json_({ ok: false, error: 'format salah' });
+    const sh = sheet_();
+    const jaw = SOAL.map(id => {
+      const a = d.ans && d.ans[id]; if (!a) return '';
+      return (a === 'T' ? 'waktu habis' : a) + (d.ok && d.ok[id] === 1 ? ' (1)' : ' (0)');
+    });
+    const row = [d.uid, new Date(), d.kode || '', d.nama || '', d.asal || '', d.char || '',
+      d.t0 ? new Date(d.t0) : '', d.done ? 'selesai' : 'belum selesai (' + d.ci + ')', d.poin, d.gelar,
+      d.play].concat(jaw, [JSON.stringify(d)]);
+    const r = rowOf_(sh, d.uid);
+    if (r > 0) sh.getRange(r, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
     return json_({ ok: true });
-  } catch (err) {
-    return json_({ ok: false, error: String(err) });
-  } finally {
-    lock.releaseLock();
-  }
+  } catch (err) { return json_({ ok: false, error: String(err) }); }
+  finally { lock.releaseLock(); }
 }
 
-// Dipakai Halaman Guru untuk membaca semua game log. Wajib menyertakan PIN.
+// Halaman Guru: aksi=daftar (lihat semua) atau aksi=hapus&id=ID1,ID2. Wajib PIN.
 function doGet(e) {
-  if (!e.parameter || e.parameter.pin !== PIN) return json_({ ok: false, error: 'PIN salah' });
-  const sh = sheet_('Log', LOG_HEADERS);
-  const last = sh.getLastRow();
-  if (last < 2) return json_({ ok: true, logs: [] });
-  const col = LOG_HEADERS.indexOf('json') + 1;
-  const logs = sh.getRange(2, col, last - 1, 1).getValues()
-    .map(r => { try { return JSON.parse(r[0]); } catch (x) { return null; } })
-    .filter(Boolean);
+  const p = e.parameter || {};
+  if (p.pin !== PIN) return json_({ ok: false, error: 'PIN salah' });
+  const sh = sheet_();
+  if (p.aksi === 'hapus') {
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      String(p.id || '').split(',').filter(String).forEach(id => { const r = rowOf_(sh, id); if (r > 0) sh.deleteRow(r); });
+      return json_({ ok: true });
+    } finally { lock.releaseLock(); }
+  }
+  const n = sh.getLastRow(); if (n < 2) return json_({ ok: true, logs: [] });
+  const c = HEAD.indexOf('json') + 1;
+  const logs = sh.getRange(2, c, n - 1, 1).getValues()
+    .map(r => { try { return JSON.parse(r[0]); } catch (x) { return null; } }).filter(Boolean);
   return json_({ ok: true, logs: logs });
 }

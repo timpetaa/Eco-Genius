@@ -1,143 +1,69 @@
-# Eco Genius
+# Eco Champ!
+**Petualangan Menjadi Duta Lingkungan Sekolah!**
 
-**Uji Pengetahuanmu Untuk Menjadi Eco Genius!**
+Game petualangan 2D tentang pengelolaan sampah untuk siswa Kelas VI. Game ini bisa dimainkan di browser HP atau laptop, dan bisa dipasang di HP seperti aplikasi (PWA). Setelah dibuka sekali, game tetap bisa dimainkan tanpa internet.
 
-Eco Genius adalah game kuis edukasi tentang pengelolaan sampah untuk siswa kelas VI SDN Gunung 01 Pagi. Materinya mencakup jenis sampah, pemilahan sampah, dan prinsip 3R (reduce, reuse, recycle). Sumber materinya adalah IPAS Bab 7 dan PLH Bab 1–2.
+## Isi folder (semua file ditaruh langsung di halaman utama repo, tanpa folder)
+| File | Fungsi |
+|---|---|
+| index.html | Seluruh game (cerita, peta, soal, materi, game log) |
+| Code.gs | Kode untuk Google Sheets, supaya game log semua anak terkumpul (lihat bagian di bawah) |
+| manifest.webmanifest | Data aplikasi: nama, ikon, mode layar penuh dan landscape |
+| sw.js | Menyimpan game di HP supaya bisa dimainkan offline |
+| icon-192.png, icon-512.png | Ikon aplikasi di layar HP |
+| README.md | Panduan ini |
 
-Game ini berupa website statis biasa (HTML, CSS, dan JavaScript), jadi tidak perlu proses build atau server khusus.
+## Cara upload ke GitHub
+1. Buka github.com, login, klik tombol **+** di kanan atas, pilih **New repository**.
+2. Isi **Repository name**: `Eco-Champ`. Pilih **Public**. Klik **Create repository**.
+3. Di halaman repo baru, klik link **uploading an existing file**.
+4. Seret SEMUA file dari folder ini (7 file) ke kotak upload. Jangan seret foldernya, seret file-filenya.
+5. Klik **Commit changes**.
+6. Klik **Settings**, lalu **Pages** di menu kiri.
+7. Di **Branch**, pilih `main` dan folder `/ (root)`, klik **Save**.
+8. Tunggu 1–3 menit, lalu buka `https://NAMA-AKUN.github.io/Eco-Champ/`.
 
-## Alur permainan
+## Cara pasang di HP
+- **Android (Chrome):** buka link game, ketuk menu ⋮, pilih **Tambahkan ke layar utama** atau **Instal aplikasi**.
+- **iPhone (Safari):** buka link game, ketuk tombol Bagikan, pilih **Tambahkan ke Layar Utama**.
 
-1. Layar judul, ditambah kode peserta yang boleh dikosongkan.
-2. Konteks cerita dan cara bermain (4 layar).
-3. Data diri fiktif: nama panggilan, pilih karakter Rudi atau Rani, dan tempat tinggal fiktif.
-4. Kartu pelajar, lalu tombol **"Yuk Jadi Duta Lingkungan Sekolah!"**.
-5. Tiga misi. Setiap misi diawali kartu materi, lalu soal dengan 2 pilihan jawaban.
-   - Misi 1, Jenis sampah: 2 soal
-   - Misi 2, Pemilahan: 2 soal
-   - Misi 3, Prinsip 3R: 6 soal
-6. Penutup, hasil, badge, dan **game log** milik setiap siswa.
+Game dimainkan dalam posisi **landscape (miring)**.
 
-Penilaian: setiap jawaban yang tepat pada kesempatan pertama bernilai 1 poin, jadi skornya 0–10. Siswa dengan skor 8–10 mendapat badge **Duta Lingkungan**, sedangkan skor 0–7 mendapat badge **Sahabat Lingkungan**.
+## Mengubah game
+- Pengaturan waktu ada di `index.html`, cari `CFG.waktu` (materi 15 detik, info awal 5 detik, soal 15 detik, jeda 5 detik).
+- Kode guru ada di `index.html`, cari `pinGuru` (saat ini `2205`).
+- Setiap kali `index.html` diubah, buka `sw.js` dan naikkan angka versi, misalnya `eco-champ-v4` jadi `eco-champ-v5`, supaya HP mengambil versi terbaru.
 
-## Struktur folder
+## Game log guru
+- Di layar judul, klik **Halaman Guru**, atau buka link game dengan akhiran `#guru`. Masukkan kode guru (`2205`).
+- Setiap permainan punya ID sendiri, jadi data anak tidak saling menimpa walaupun kodenya sama.
+- Guru bisa **Lihat** detail tiap anak, **Hapus** satu anak, **Hapus semua**, dan **Salin CSV semua** (bisa ditempel ke Excel/Google Sheets).
+- Semua data tersimpan otomatis di perangkat tempat anak bermain, **tanpa perlu internet**.
 
-```
-eco-genius/  (semua file berada di folder utama repo)
-├── index.html            Halaman utama
-├── style.css             Tampilan
-├── config.js             Pengaturan (URL Google Sheets, PIN guru)
-├── data.js               Materi, soal, kunci jawaban, dan urutan permainan
-├── game.js               Logika permainan, game log, dan halaman guru
-├── rudi.png, rani.png    Sprite karakter
-├── icon-192.png, icon-512.png   Ikon aplikasi untuk HP
-├── manifest.webmanifest  Data aplikasi untuk install di HP
-├── sw.js                 Service worker supaya bisa dimainkan offline
-└── Code.gs               Skrip Google Sheets untuk menampung game log (opsional)
-```
+## Main offline dan mengumpulkan game log tanpa internet
+1. Buka link game sekali saat ada internet (sebaiknya pasang sebagai aplikasi). Setelah itu game bisa dimainkan tanpa internet.
+2. Kalau semua anak main bergantian di **satu HP/tablet/laptop**, semua game log langsung ada di Halaman Guru perangkat itu.
+3. Kalau anak main di **HP yang berbeda-beda**:
+   - Di HP anak: buka **Halaman Guru** → masukkan kode guru → tekan **Ekspor file game log**. Pilih Bluetooth/Nearby Share untuk mengirim ke HP guru, atau file tersimpan di folder Download.
+   - Di HP guru: buka **Halaman Guru** → tekan **Impor file game log** → pilih file-file tadi (boleh beberapa sekaligus).
+   - Data yang sama tidak akan dobel walaupun diimpor dua kali.
+4. Bagian Google Sheets di bawah hanya tambahan (opsional) kalau ingin data terkirim otomatis saat ada internet.
 
-## Menjalankan di komputer
 
-Cara paling mudah adalah membuka `index.html` langsung di browser.
+## Game log semua anak (dari HP yang berbeda) ke Google Sheets
+Lakukan sekali saja:
+1. Buka sheets.google.com, buat spreadsheet kosong baru, beri nama `Game Log Eco Champ`.
+2. Klik menu **Ekstensi** → **Apps Script**.
+3. Hapus semua tulisan di kotak kode, lalu salin-tempel seluruh isi file `Code.gs`. Klik ikon **Simpan** (disket).
+4. Klik **Terapkan** (Deploy) → **Deployment baru**. Klik ikon gerigi → pilih **Aplikasi web**.
+5. Isi: **Jalankan sebagai: Saya**, **Yang memiliki akses: Siapa saja**. Klik **Terapkan**.
+6. Kalau diminta izin, klik **Otorisasi akses**, pilih akun Google, klik **Lanjutan** → **Buka (tidak aman)** → **Izinkan**. Ini aman karena skripnya milikmu sendiri.
+7. Salin **URL aplikasi web** (berakhiran `/exec`).
+8. Di GitHub, buka file `index.html`, klik ikon pensil (Edit). Tekan Ctrl+F, cari `sheetUrl:''`.
+9. Tempel URL di antara tanda petik, jadi seperti `sheetUrl:'https://script.google.com/macros/s/xxxx/exec',`.
+10. Klik **Commit changes**. Lalu buka `sw.js`, ganti angka versi (`eco-champ-v4` jadi `eco-champ-v5`), **Commit changes**.
 
-Kalau ingin lebih mirip dengan kondisi online, jalankan server lokal dari folder ini, lalu buka `http://localhost:8000`:
+Setelah itu, setiap anak menjawab soal dan selesai bermain, datanya otomatis masuk ke sheet **GameLog**. Halaman Guru di perangkat mana pun akan menampilkan data semua anak, dan tombol Hapus juga menghapus data di Google Sheets. Kalau anak bermain tanpa internet, datanya dikirim otomatis saat HP tersambung lagi.
 
-```bash
-python3 -m http.server 8000
-# atau
-npx serve .
-```
-
-## Upload ke GitHub dan online-kan dengan GitHub Pages
-
-```bash
-git init
-git add .
-git commit -m "Eco Genius versi awal"
-git branch -M main
-git remote add origin https://github.com/USERNAME/eco-genius.git
-git push -u origin main
-```
-
-Setelah itu buka repo di GitHub, lalu masuk ke **Settings > Pages**. Di bagian **Source**, pilih **Deploy from a branch**, lalu pilih branch `main` dan folder `/ (root)`. Beberapa menit kemudian game bisa dibuka di `https://USERNAME.github.io/eco-genius/`.
-
-Selain GitHub Pages, game ini juga bisa di-hosting di Netlify atau Vercel dengan cara drag and drop folder ini.
-
-## Main di HP seperti aplikasi
-
-Eco Genius sudah berbentuk **PWA (Progressive Web App)**. Artinya, setelah online di GitHub Pages, game ini bisa di-install ke layar utama HP, dibuka layar penuh tanpa address bar, dan tetap bisa dimainkan saat offline setelah dibuka sekali.
-
-- **Android (Chrome):** buka link GitHub Pages, ketuk menu ⋮, lalu pilih **Instal aplikasi** atau **Tambahkan ke layar utama**.
-- **iPhone (Safari):** buka link, ketuk tombol **Bagikan**, lalu pilih **Tambahkan ke Layar Utama**.
-
-Bagikan link atau QR code GitHub Pages ke siswa supaya mereka bisa langsung memasangnya.
-
-Kalau file game diubah, naikkan versi `CACHE` di `sw.js` (misalnya `eco-genius-v2`) supaya HP siswa mengambil versi terbaru.
-
-### Ingin file APK untuk Play Store atau dibagikan langsung?
-
-1. Pastikan game sudah online di GitHub Pages.
-2. Buka https://www.pwabuilder.com, tempel link GitHub Pages, lalu klik **Start**.
-3. Pilih **Package for stores > Android**. PWABuilder akan membuat file `.apk` (untuk dipasang langsung) dan `.aab` (untuk Google Play).
-
-Game di dalam APK tetap mengambil isi dari GitHub Pages, jadi setiap update yang di-push ke GitHub otomatis ikut terpakai.
-
-## Game log
-
-Setiap siswa yang selesai bermain akan mendapat game log dengan ID unik, contohnya `EG-261213-1031-9M43`. Isinya:
-
-- nama panggilan, kode peserta, karakter, dan asal
-- waktu mulai, waktu selesai, dan durasi
-- skor, badge, dan skor per misi
-- rincian setiap soal: jawaban pertama, kunci, tepat atau belum, dan waktu menjawab
-
-Game log selalu disimpan di **perangkat** tempat siswa bermain (localStorage browser). Siswa juga bisa menekan **Salin Game Log** untuk mengirim lognya secara manual.
-
-### Halaman guru
-
-Klik **"Halaman guru: lihat game log"** di layar judul, atau buka alamat game dengan tambahan `#guru` (contoh: `.../eco-genius/#guru`). Halaman ini meminta PIN yang diatur di `config.js`, dengan nilai bawaan `2005`. Di sini guru bisa:
-
-- melihat daftar log semua siswa dan mencarinya berdasarkan nama, kode, atau ID
-- membuka rincian log setiap siswa
-- **Unduh CSV** atau **Salin CSV** untuk diolah di Excel atau Google Sheets
-
-Tanpa Google Sheets, halaman guru hanya menampilkan log dari perangkat yang sedang dibuka. Cara ini cocok kalau semua siswa bermain bergantian di satu laptop.
-
-### Menyimpan game log ke Google Sheets (opsional, disarankan)
-
-Ikuti langkah ini supaya log dari semua perangkat siswa terkumpul di satu tempat:
-
-1. Buat Google Sheets baru, misalnya dengan nama "Game Log Eco Genius".
-2. Buka menu **Ekstensi > Apps Script**.
-3. Hapus isi `Code.gs` bawaan, lalu tempel seluruh isi `Code.gs`.
-4. Ganti `const PIN = '2005';` dengan PIN pilihanmu, lalu simpan.
-5. Klik **Deploy > Deployment baru**, lalu atur:
-   - Jenis: **Aplikasi web**
-   - Jalankan sebagai: **Saya**
-   - Yang memiliki akses: **Siapa saja**
-6. Klik **Deploy**, izinkan akses, lalu salin **URL aplikasi web** (berakhiran `/exec`).
-7. Buka `config.js`, isi `SHEET_URL` dengan URL tadi, dan samakan `TEACHER_PIN` dengan PIN di Apps Script.
-8. Commit dan push ulang ke GitHub.
-
-Setelah itu, setiap siswa yang selesai bermain akan otomatis mengirim lognya ke Sheets. Log masuk ke tab **Log** (satu baris per siswa) dan tab **Jawaban** (satu baris per soal). Halaman guru juga akan membaca data dari Sheets. Kalau internet sempat putus, log tetap tersimpan di perangkat dan bisa dikirim ulang lewat tombol **Kirim Log Tertunda** di halaman guru.
-
-Kalau isi `Code.gs` diubah, buat ulang deployment-nya lewat **Deploy > Kelola deployment > Edit > Versi baru**.
-
-**Catatan keamanan:** PIN di `config.js` bisa dilihat siapa saja yang membuka kode website. Jadi PIN ini hanya pengaman ringan agar siswa tidak iseng, bukan pengamanan data yang sebenarnya. Minta siswa untuk tidak menulis nama lengkap atau alamat asli.
-
-## Mengubah soal dan materi
-
-Semua isi game ada di `data.js`:
-
-- `CARDS` berisi kartu materi: judul, paragraf, dan ilustrasinya.
-- `Q` berisi soal. Setiap soal punya `t` (pertanyaan), `o` (dua pilihan jawaban), `k` (indeks kunci jawaban: `0` untuk A, `1` untuk B), `f` (penjelasan), `m` (nomor misi), serta `b` dan `s` (label Bloom dan SCT untuk log).
-- `FLOW` berisi urutan layar.
-- `INTRO` berisi teks layar pembuka dan cara bermain.
-
-Kalau jumlah soal diubah, sesuaikan juga `DUTA` (ambang badge Duta Lingkungan) di `game.js`.
-
-## Kredit
-
-- Desain visual dan karakter: tim GAME MAIRA.
-- Font: Pixelify Sans dan Nunito dari Google Fonts.
-- Ikon sampah dibuat dari emoji sistem yang dirender bergaya pixel, sehingga tampilannya bisa sedikit berbeda di tiap perangkat.
+## Mengubah jadi aplikasi Android (.apk) nanti
+Setelah game online di GitHub Pages, buka **pwabuilder.com**, tempel link game, lalu pilih **Package for stores → Android**. Hasilnya file aplikasi yang bisa dipasang di HP atau diunggah ke Play Store.

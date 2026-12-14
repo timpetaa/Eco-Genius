@@ -1,8 +1,7 @@
-// Service worker Eco Genius: menyimpan file game agar bisa dimainkan tanpa internet.
-// Naikkan angka versi setiap kali file game diubah supaya HP mengambil versi terbaru.
-const CACHE = 'eco-genius-v7';
-const FILES = ['./', 'index.html', 'style.css', 'config.js', 'data.js', 'game.js',
-  'rudi.png', 'rani.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
+// Service worker Eco Champ!: menyimpan file game agar bisa dimainkan tanpa internet.
+// Naikkan angka versi setiap kali index.html diubah supaya HP mengambil versi terbaru.
+const CACHE = 'eco-champ-v4';
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -13,13 +12,13 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET') return; // kiriman game log ke Google Sheets tidak disentuh
+  if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const font = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
-  if (url.origin !== location.origin && !font) return; // permintaan ke Google Sheets langsung ke internet
-  // Coba ambil versi terbaru dari internet, pakai simpanan jika sedang offline.
+  if (url.origin !== location.origin && !font) return;
+  // Ambil versi terbaru dari internet; kalau offline pakai simpanan.
   e.respondWith(fetch(req).then(res => {
     if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
     return res;
-  }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
+  }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
 });
