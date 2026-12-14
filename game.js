@@ -11,19 +11,31 @@ const DUTA=8;
 const CH={rudi:{n:'Rudi',g:'Laki-laki'},rani:{n:'Rani',g:'Perempuan'}};
 
 // ---------- suara ----------
-let AC=null;
-// HP (terutama iPhone) butuh audio "dibuka" lewat sentuhan, dan mode senyap bisa mematikan suara web
-try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+// Semua suara dibuat langsung oleh game (WebAudio), tanpa file audio, jadi tetap jalan saat offline.
+let AC=null,OUT=null,SIL=null;
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+// Suara hening sangat pendek: di iPhone, memutarnya membuat suara game tetap keluar walau tombol senyap aktif
+const SILENT=(()=>{const n=800,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+ w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+ let t='';const u=new Uint8Array(b);for(let i=0;i<u.length;i++)t+=String.fromCharCode(u[i]);return 'data:audio/wav;base64,'+btoa(t)})();
+function initAudio(){
+ if(AC)return true;
+ try{AC=new (window.AudioContext||window.webkitAudioContext)();OUT=AC.createGain();OUT.gain.value=1;
+  try{const k=AC.createDynamicsCompressor();k.threshold.value=-16;k.ratio.value=5;OUT.connect(k);k.connect(AC.destination)}catch(e){OUT.connect(AC.destination)}
+  return true}catch(e){AC=null;return false}
+}
 function unlockAudio(){
  if(!S.snd)return;
- try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();
-  if(AC.state!=='running')AC.resume();
-  if(!AC._ok){const b=AC.createBuffer(1,1,22050),s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);s.start(0);AC._ok=true}
- }catch(e){}
+ try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+ if(!initAudio())return;
+ if(AC.state!=='running'&&!document.hidden)AC.resume().catch(()=>{});
+ if(IOS&&!SIL){try{const a=new Audio(SILENT);a.loop=true;a.setAttribute('playsinline','');a.volume=.01;a.play().then(()=>{SIL=a}).catch(()=>{})}catch(e){}}
+ if(!AC._ok){try{const b=AC.createBuffer(1,1,22050),s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);s.start(0);AC._ok=true}catch(e){}}
+ if(!MUS)music(true); // musik latar mulai di sentuhan pertama
 }
-['touchend','pointerup','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,{passive:true}));
-function tone(fs,len=.11,vol=.07){if(!S.snd)return;try{unlockAudio();fs.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*len;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+len+.01)})}catch(e){}}
-const click=()=>tone([880],.05,.03);
+['touchstart','touchend','pointerdown','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,{passive:true,capture:true}));
+function tone(fs,len=.11,vol=.16){if(!S.snd)return;try{unlockAudio();if(!AC)return;fs.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*len;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(OUT);o.start(t);o.stop(t+len+.01)})}catch(e){}}
+const click=()=>tone([880],.05,.07);
 // ---------- musik latar (chiptune buatan sendiri, tanpa file audio) ----------
 const MEL=[72,0,76,79,77,76,74,0, 72,74,76,72,74,0,67,0, 72,0,76,79,81,79,77,76, 74,76,74,71,72,0,0,0,
  69,0,72,76,74,72,71,0, 69,71,72,69,71,0,64,0, 65,0,69,72,74,72,71,69, 67,71,74,71,72,0,0,0];
@@ -31,16 +43,18 @@ const BASS=[48,55,48,55, 53,60,55,62, 48,55,53,60, 55,62,48,55, 45,52,45,52, 52,
 let MUS=null;
 const hz=m=>440*Math.pow(2,(m-69)/12);
 function note(m,t,len,type,vol){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=hz(m);
- g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0008,t+len);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+len+.02)}
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0008,t+len);o.connect(g).connect(OUT);o.start(t);o.stop(t+len+.02)}
 function music(on){
- try{AC=AC||new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
  if(!on||!S.snd){if(MUS){clearInterval(MUS.id);MUS=null}return}
- unlockAudio();if(MUS)return;
+ if(MUS||!initAudio())return;
  const step=.22;MUS={i:0,t:AC.currentTime+.1};
- MUS.id=setInterval(()=>{if(!MUS)return;while(MUS.t<AC.currentTime+.3){const i=MUS.i%MEL.length;
-   if(MEL[i])note(MEL[i],MUS.t,step*.9,'square',.035);
-   if(i%2===0)note(BASS[(i/2)%BASS.length],MUS.t,step*1.8,'triangle',.09);
+ MUS.id=setInterval(()=>{if(!MUS||AC.state!=='running')return;
+  if(MUS.t<AC.currentTime)MUS.t=AC.currentTime+.05; // lanjut rapi setelah HP dikunci/ganti aplikasi
+  while(MUS.t<AC.currentTime+.3){const i=MUS.i%MEL.length;
+   if(MEL[i])note(MEL[i],MUS.t,step*.9,'square',.07);
+   if(i%2===0)note(BASS[(i/2)%BASS.length],MUS.t,step*1.8,'triangle',.16);
    MUS.t+=step;MUS.i++}},60);
+ if(AC.state!=='running')AC.resume().catch(()=>{});
 }
 
 // ---------- render ----------
@@ -83,12 +97,24 @@ function hud(on){$('#hud').hidden=!on;document.body.classList.toggle('in',on);if
 function on(sel,fn){const el=app.querySelector(sel);if(el)el.addEventListener('click',()=>{click();fn()})}
 const go=()=>{S.i++;render()};
 
+// Tanda di layar judul: apakah semua file game sudah tersimpan di HP (siap dimainkan tanpa internet)
+async function offlineStatus(){const e=$('#offst');if(!e)return;
+ if(!('serviceWorker' in navigator)||!window.caches||!location.protocol.startsWith('http')){e.textContent='';return}
+ try{await Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(r,8000))]);
+  const need=['index.html','style.css','config.js','data.js','game.js','rudi.png','rani.png'];
+  const ok=(await Promise.all(need.map(f=>caches.match(f,{ignoreSearch:true})))).every(Boolean);
+  if(!$('#offst'))return;
+  e.className='offst '+(ok?'ok':'wait');
+  e.textContent=ok?'✓ Siap dimainkan tanpa internet':'Menyiapkan mode offline… biarkan internet menyala sebentar.';
+  if(!ok)setTimeout(offlineStatus,3000);
+ }catch(x){}}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 function title(){hud(false);
  show(`<p class="logo">Eco Genius</p><p class="slogan">Uji Pengetahuanmu Untuk Menjadi Eco Genius!</p>
  <form id="fm"><label class="f" for="code">Kode peserta (dari gurumu)</label><input id="code" autocomplete="off" maxlength="20" value="${esc(S.code)}" placeholder="contoh: A12" required autofocus>
  <div class="err" id="er" aria-live="polite"></div>
  <div class="row-end"><button class="btn" type="submit" id="masuk"${S.code?'':' disabled'}>Masuk</button></div></form>
- <p class="center" style="margin:16px 0 0"><button class="lnk" id="guru">Halaman guru: lihat game log</button></p>`);
+ <p class="center" style="margin:16px 0 0"><button class="lnk" id="guru">Halaman guru: lihat game log</button></p><p class="offst" id="offst"></p>`);offlineStatus();
  $('#code').addEventListener('input',()=>{$('#masuk').disabled=!$('#code').value.trim();$('#er').textContent=''});
  $('#fm').addEventListener('submit',e=>{e.preventDefault();const c=$('#code').value.trim();
   if(!c){$('#er').textContent='Isi kode peserta dari gurumu dulu, ya.';$('#code').focus();return}
@@ -164,7 +190,7 @@ function question(id){
 }
 
 // ---------- game log ----------
-const CFG=Object.assign({SHEET_URL:'',TEACHER_PIN:''},window.ECO_CONFIG||{});
+const CFG=Object.assign({FIREBASE_URL:'',TEACHER_PIN:''},window.ECO_CONFIG||{});
 const LS='ecogenius_logs_v1';
 const lsGet=()=>{try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){return[]}};
 const lsDel=ids=>{try{const s=new Set(ids);localStorage.setItem(LS,JSON.stringify(lsGet().filter(x=>!s.has(x.id))))}catch(e){}};
@@ -182,21 +208,27 @@ function makeLog(){
   jawaban:QK.map((k,i)=>{const q=Q[k],a=S.ans[k]||{};return{no:i+1,id:k,misi:q.m,bloom:q.b,sct:q.s,soal:q.t,dipilih:a.habis?'Waktu habis (tidak menjawab)':a.v===undefined?'':'AB'[a.v]+'. '+q.o[a.v],kunci:'AB'[q.k]+'. '+q.o[q.k],tepat:!!a.ok,detik:a.ms?Math.round(a.ms/100)/10:null}}),
   terkirim:false};
 }
-// Simpan ke perangkat (localStorage), lalu kirim ke Google Sheets jika SHEET_URL diisi di config.js
-async function sendSheet(l){
- if(!CFG.SHEET_URL)return false;
- try{const o=Object.assign({},l);delete o.terkirim;
-  await fetch(CFG.SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o)});
-  l.terkirim=true;lsPut(l);return true}catch(e){return false}
+// Simpan ke perangkat (localStorage), lalu unggah ke database online (Firebase) jika FIREBASE_URL diisi di config.js.
+// Log baru dianggap terkirim kalau database membalas "berhasil". Kalau gagal/offline, dicoba lagi otomatis.
+const DB=String(CFG.FIREBASE_URL||'').replace(/\/+$/,'');
+const dbUrl=id=>DB+(id?'/'+encodeURIComponent(id):'')+'.json';
+async function sendLog(l){
+ if(!DB||!navigator.onLine)return false;
+ try{const o=Object.assign({},l,{uid:l.id});delete o.terkirim;delete o.src;
+  const r=await fetch(dbUrl(l.id),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(o),cache:'no-store'});
+  if(!r.ok)return false;
+  const x=lsGet().find(y=>y.id===l.id)||l;x.terkirim=true;lsPut(x);l.terkirim=true;return true}catch(e){return false}
 }
-async function saveLog(l){lsPut(l);if(!navigator.onLine)return false;return sendSheet(l)}
-// Kirim otomatis game log yang tertunda (dimainkan saat offline) begitu HP tersambung internet lagi
-let syncing=false;
-async function syncPending(){
- if(syncing||!CFG.SHEET_URL||!navigator.onLine)return;syncing=true;
- try{for(const l of lsGet().filter(x=>!x.terkirim))await sendSheet(l)}finally{syncing=false}
+async function saveLog(l){lsPut(l);return sendLog(l)}
+// Kirim otomatis game log yang tertunda: saat game dibuka, saat HP online lagi, dan setiap 30 detik
+let syncing=null;
+function syncPending(){
+ if(syncing)return syncing;
+ if(!DB||!navigator.onLine)return Promise.resolve(0);
+ syncing=(async()=>{let n=0;try{for(const l of lsGet().filter(x=>!x.terkirim))if(await sendLog(l))n++}finally{syncing=null}return n})();
+ return syncing;
 }
-window.addEventListener('online',syncPending);setTimeout(syncPending,3000);
+window.addEventListener('online',()=>syncPending());setTimeout(syncPending,2000);setInterval(syncPending,30000);
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 const cell=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
 function csv(logs){
@@ -239,7 +271,7 @@ async function result(){
  on('#kunci',()=>{$('#logw').hidden=true;$('#lockbox').hidden=false;$('#ukode').value=''});
  const ok=await saveLog(l);const sv=$('#sv');if(!sv)return;
  sv.className='save '+(ok?'ok':'no');
- sv.textContent=ok?`Game log sudah dikirim ke gurumu. ID Log: ${l.id}`:CFG.SHEET_URL?`Game log tersimpan di perangkat ini. Kalau sedang tidak ada internet, log akan terkirim otomatis ke gurumu saat HP tersambung internet lagi. ID Log: ${l.id}`:`Game log tersimpan di perangkat ini. ID Log: ${l.id}`;
+ sv.textContent=ok?`Game log sudah dikirim ke gurumu. ID Log: ${l.id}`:DB?`Game log tersimpan di perangkat ini dan akan terkirim otomatis ke gurumu begitu HP tersambung internet. ID Log: ${l.id}`:`Game log tersimpan di perangkat ini. ID Log: ${l.id}`;
 }
 
 // ---------- halaman guru ----------
@@ -260,23 +292,27 @@ async function teacher(pin){
  <div id="konf" aria-live="polite"></div><div id="det"></div>`,'wide');
  on('#bk',title);
  let logs=[],msg='';
- if(CFG.SHEET_URL&&!navigator.onLine)msg='Sedang offline, jadi yang tampil hanya log di perangkat ini.';
- else if(CFG.SHEET_URL){
-  try{const r=await fetch(CFG.SHEET_URL+(CFG.SHEET_URL.includes('?')?'&':'?')+'pin='+encodeURIComponent(pin));const j=await r.json();
-   if(j.ok){logs=(j.logs||[]).map(x=>Object.assign({},x,{src:'Google Sheets'}));msg=`${logs.length} log dari Google Sheets.`}else msg='Google Sheets menolak PIN.'}
-  catch(e){msg='Gagal membaca Google Sheets (cek internet atau SHEET_URL).'}
- }else msg='Google Sheets belum diatur, jadi yang tampil hanya log di perangkat ini.';
+ let online=false;
+ if(!DB)msg='Database online belum diatur, jadi yang tampil hanya log di perangkat ini.';
+ else if(!navigator.onLine)msg='Sedang offline, jadi yang tampil hanya log di perangkat ini.';
+ else{
+  await syncPending();
+  try{const r=await fetch(dbUrl(),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json()||{};
+   logs=Object.values(j).filter(x=>x&&x.id&&Array.isArray(x.jawaban)).map(x=>Object.assign({},x,{src:'Online'}));online=true;msg=`${logs.length} log dari database online.`}
+  catch(e){msg='Gagal membaca database online (cek internet). Yang tampil hanya log di perangkat ini.'}
+ }
  const ids=new Set(logs.map(x=>x.id));
- const local=lsGet().filter(x=>!ids.has(x.id));
- logs=logs.concat(local.map(x=>Object.assign({},x,{src:'Perangkat ini'})));
+ // Log yang sudah terunggah tidak ditampilkan dobel; yang terhapus guru di database tidak muncul lagi
+ const local=lsGet().filter(x=>!ids.has(x.id)&&(!online||!x.terkirim));
+ logs=logs.concat(local.map(x=>Object.assign({},x,{src:x.terkirim?'Perangkat ini':'Perangkat ini (belum terunggah)'})));
  logs.sort((a,b)=>b.selesai-a.selesai);
- const pending=local.filter(x=>!x.terkirim);
- $('#st').textContent=`${logs.length} game log. ${msg}`;
- if(CFG.SHEET_URL&&pending.length)$('#sync').hidden=false;
+ const pending=lsGet().filter(x=>!x.terkirim);
+ $('#st').textContent=`${logs.length} game log. ${msg}${DB&&pending.length?` Ada ${pending.length} log di perangkat ini yang belum terunggah.`:''}`;
+ if(DB&&pending.length)$('#sync').hidden=false;
  const draw=()=>{const f=($('#cari').value||'').toLowerCase();
   const rows=logs.filter(l=>!f||[l.nama,l.kode,l.id].join(' ').toLowerCase().includes(f));
-  $('#tb tbody').innerHTML=rows.map(l=>`<tr><td>${fmt(l.selesai)}</td><td>${esc(l.nama)}</td><td>${esc(l.kode||'-')}</td><td>${l.skor}/${l.maks}</td><td>${esc(l.badge)}</td><td>${dur(l.durasi)}</td><td>${l.src}</td><td><button class="lnk" data-id="${esc(l.id)}">Lihat log</button>${l.src==='Perangkat ini'?`<button class="lnk del" data-del="${esc(l.id)}">Hapus</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8">Belum ada game log.</td></tr>';
-  app.querySelectorAll('[data-del]').forEach(x=>x.addEventListener('click',()=>{const l=logs.find(y=>y.id===x.dataset.del);if(l)ask([l.id],`Log milik <b>${esc(l.nama)}</b> (${esc(l.id)}) akan dihapus dari perangkat ini.`)}));
+  $('#tb tbody').innerHTML=rows.map(l=>`<tr><td>${fmt(l.selesai)}</td><td>${esc(l.nama)}</td><td>${esc(l.kode||'-')}</td><td>${l.skor}/${l.maks}</td><td>${esc(l.badge)}</td><td>${dur(l.durasi)}</td><td>${l.src}</td><td><button class="lnk" data-id="${esc(l.id)}">Lihat log</button><button class="lnk del" data-del="${esc(l.id)}">Hapus</button></td></tr>`).join('')||'<tr><td colspan="8">Belum ada game log.</td></tr>';
+  app.querySelectorAll('[data-del]').forEach(x=>x.addEventListener('click',()=>{const l=logs.find(y=>y.id===x.dataset.del);if(l)ask([l.id],`Log milik <b>${esc(l.nama)}</b> (${esc(l.id)}) akan dihapus${DB?' dari database online dan perangkat ini':' dari perangkat ini'}.`)}));
   app.querySelectorAll('.lnk[data-id]').forEach(b=>b.addEventListener('click',()=>{const l=logs.find(x=>x.id===b.dataset.id);$('#det').innerHTML=logHTML(l)+`<div class="row-end"><button class="btn w" id="cp1">Salin Log Ini</button></div>`;$('#cp1').addEventListener('click',()=>navigator.clipboard.writeText(logText(l)).then(()=>toast('Log disalin.')));$('#det').scrollIntoView({behavior:'smooth'})}));
  };
  $('#cari').addEventListener('input',draw);draw();
@@ -286,17 +322,20 @@ async function teacher(pin){
   $('#konf').innerHTML=`<div class="fb no"><b class="h">Hapus game log?</b>${teks} Log yang sudah dihapus tidak bisa dikembalikan. Unduh CSV dulu kalau masih perlu datanya.<div class="row-end"><button class="btn w" id="kb">Batal</button><button class="btn" id="ky" style="background:var(--r)">Ya, Hapus</button></div></div>`;
   $('#konf').scrollIntoView({behavior:'smooth',block:'center'});
   on('#kb',()=>{$('#konf').innerHTML=''});
-  on('#ky',()=>{lsDel(ids);toast(`${ids.length} log dihapus.`);teacher(pin)});
+  on('#ky',async()=>{$('#ky').disabled=true;let gagal=0;
+   if(DB&&navigator.onLine){for(const id of ids){try{const r=await fetch(dbUrl(id),{method:'DELETE'});if(!r.ok)gagal++}catch(e){gagal++}}}
+   else if(DB&&logs.some(l=>ids.includes(l.id)&&l.src==='Online'))gagal=ids.length;
+   lsDel(ids);toast(gagal?`${gagal} log gagal dihapus dari database online (cek internet).`:`${ids.length} log dihapus.`);teacher(pin)});
  };
- on('#hapus',()=>{const ids=logs.filter(l=>l.src==='Perangkat ini').map(l=>l.id);
-  if(!ids.length){toast('Tidak ada log di perangkat ini.');return}
-  ask(ids,`Semua <b>${ids.length} log</b> yang tersimpan di perangkat ini akan dihapus.${CFG.SHEET_URL?' Log di Google Sheets tidak ikut terhapus; hapus barisnya langsung di Google Sheets.':''}`)});
- on('#sync',async()=>{let n=0;for(const l of pending)if(await sendSheet(l))n++;toast(`${n} log terkirim.`);teacher(pin)});
+ on('#hapus',()=>{const ids=logs.map(l=>l.id);
+  if(!ids.length){toast('Belum ada game log.');return}
+  ask(ids,`Semua <b>${ids.length} game log</b> yang tampil${DB?' (di database online dan perangkat ini)':''} akan dihapus.`)});
+ on('#sync',async()=>{const n=await syncPending();toast(n?`${n} log terkirim.`:'Belum bisa mengirim (cek internet).');teacher(pin)});
 }
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)}
 
 {const sb=$('#snd');document.body.appendChild(sb);sb.classList.add('float');sb.textContent='♪ Musik: On';
  sb.addEventListener('click',()=>{S.snd=!S.snd;sb.textContent=S.snd?'♪ Musik: On':'♪ Musik: Off';music(S.snd)});
  const c=document.createElement('span');c.id='clk';c.className='sc clk';c.textContent='⏱ 00:00';$('#hs').before(c);}
-document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden)AC.suspend();else if(S.snd)AC.resume().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden){AC.suspend().catch(()=>{});if(SIL)SIL.pause()}else if(S.snd){AC.resume().catch(()=>{});if(SIL)SIL.play().catch(()=>{})}});
 if(location.hash==='#guru')teacherGate();else title();

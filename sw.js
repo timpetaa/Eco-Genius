@@ -1,11 +1,13 @@
 // Service worker Eco Genius: menyimpan semua file game di HP supaya bisa dimainkan tanpa internet.
 // Naikkan angka versi setiap kali file game diubah supaya HP mengambil versi terbaru.
-const CACHE = 'eco-genius-v8';
+const CACHE = 'eco-genius-v9';
 const FILES = ['./', 'index.html', 'style.css', 'config.js', 'data.js', 'game.js',
   'rudi.png', 'rani.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
+  // Simpan file satu per satu: kalau ada satu file gagal, file lain tetap tersimpan
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f =>
+    fetch(new Request(f, { cache: 'reload' })).then(r => r.ok ? c.put(f, r) : null).catch(() => null))))
     .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {

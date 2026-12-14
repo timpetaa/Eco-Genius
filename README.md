@@ -26,14 +26,13 @@ Penilaian: setiap jawaban yang tepat pada kesempatan pertama bernilai 1 poin, ja
 eco-genius/  (semua file berada di folder utama repo)
 ├── index.html            Halaman utama
 ├── style.css             Tampilan
-├── config.js             Pengaturan (URL Google Sheets, PIN guru)
+├── config.js             Pengaturan (alamat database Firebase, PIN guru, waktu)
 ├── data.js               Materi, soal, kunci jawaban, dan urutan permainan
 ├── game.js               Logika permainan, game log, dan halaman guru
 ├── rudi.png, rani.png    Sprite karakter
 ├── icon-192.png, icon-512.png   Ikon aplikasi untuk HP
 ├── manifest.webmanifest  Data aplikasi untuk install di HP
-├── sw.js                 Service worker supaya bisa dimainkan offline
-└── Code.gs               Skrip Google Sheets untuk menampung game log (opsional)
+└── sw.js                 Service worker supaya bisa dimainkan offline
 ```
 
 ## Menjalankan di komputer
@@ -101,27 +100,17 @@ Klik **"Halaman guru: lihat game log"** di layar judul, atau buka alamat game de
 - membuka rincian log setiap siswa
 - **Unduh CSV** atau **Salin CSV** untuk diolah di Excel atau Google Sheets
 
-Tanpa Google Sheets, halaman guru hanya menampilkan log dari perangkat yang sedang dibuka. Cara ini cocok kalau semua siswa bermain bergantian di satu laptop.
+Halaman guru menampilkan game log dari database online ditambah log di perangkat itu yang belum terunggah.
 
-### Menyimpan game log ke Google Sheets (opsional, disarankan)
+### Game log online (Firebase)
 
-Ikuti langkah ini supaya log dari semua perangkat siswa terkumpul di satu tempat:
+Game log semua siswa terkumpul otomatis di database online Firebase (proyek `eco-champ-gamelog`, bagian `ecogenius`, terpisah dari Eco Champ). Alamatnya diatur di `FIREBASE_URL` pada `config.js`.
 
-1. Buat Google Sheets baru, misalnya dengan nama "Game Log Eco Genius".
-2. Buka menu **Ekstensi > Apps Script**.
-3. Hapus isi `Code.gs` bawaan, lalu tempel seluruh isi `Code.gs`.
-4. Ganti `const PIN = '2005';` dengan PIN pilihanmu, lalu simpan.
-5. Klik **Deploy > Deployment baru**, lalu atur:
-   - Jenis: **Aplikasi web**
-   - Jalankan sebagai: **Saya**
-   - Yang memiliki akses: **Siapa saja**
-6. Klik **Deploy**, izinkan akses, lalu salin **URL aplikasi web** (berakhiran `/exec`).
-7. Buka `config.js`, isi `SHEET_URL` dengan URL tadi, dan samakan `TEACHER_PIN` dengan PIN di Apps Script.
-8. Commit dan push ulang ke GitHub.
+- Siswa main **tanpa internet**: game log disimpan di HP dulu.
+- Begitu HP **tersambung internet**, game otomatis mengunggah log yang tertunda: saat game dibuka, saat HP online lagi, dan setiap 30 detik. Log baru dianggap terkirim setelah database membalas berhasil.
+- Guru membuka **Halaman Guru** dari HP atau laptop mana pun dan memasukkan kode guru. Semua game log siswa tampil di sana, bisa dilihat, dihapus, dan diunduh sebagai CSV.
+- Database juga bisa dilihat di console.firebase.google.com, proyek eco-champ-gamelog, menu Realtime Database, bagian `ecogenius`.
 
-Setelah itu, setiap siswa yang selesai bermain akan otomatis mengirim lognya ke Sheets. Log masuk ke tab **Log** (satu baris per siswa) dan tab **Jawaban** (satu baris per soal). Halaman guru juga akan membaca data dari Sheets. Kalau siswa bermain tanpa internet, log tetap tersimpan di perangkat dan otomatis terkirim begitu HP tersambung internet lagi (dan game dibuka). Bisa juga dikirim manual lewat tombol **Kirim Log Tertunda** di halaman guru.
-
-Kalau isi `Code.gs` diubah, buat ulang deployment-nya lewat **Deploy > Kelola deployment > Edit > Versi baru**.
 
 **Catatan keamanan:** PIN di `config.js` bisa dilihat siapa saja yang membuka kode website. Jadi PIN ini hanya pengaman ringan agar siswa tidak iseng, bukan pengamanan data yang sebenarnya. Minta siswa untuk tidak menulis nama lengkap atau alamat asli.
 
